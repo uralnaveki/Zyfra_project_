@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
+const ctx=vm.createContext({console});vm.runInContext(fs.readFileSync('dist/ux/matching.js','utf8'),ctx);
+const PM=ctx.ProcessMatching;
+assert.equal(PM.unitKey('°С'),PM.unitKey('°C'));
+assert.notEqual(PM.unitKey('%'),PM.unitKey(''));
+assert.notEqual(PM.unitKey('кг'),PM.unitKey('кг/ч'));
+const trees={nodes:[{id:'a',name:'Линия 1',type:'subProcess'},{id:'b',name:'Линия 2',type:'subProcess'},{id:'x',name:'Розлив',type:'task',parent:'a'},{id:'y',name:'Розлив',type:'task',parent:'b'}],edges:[]};
+const p={process:trees,ux:{industry:'Молочное производство'}};
+assert.notEqual(PM.aliasKey(p,trees.nodes[2]),PM.aliasKey(p,trees.nodes[3]));
+const changed={nodes:trees.nodes.map(n=>({...n,id:n.id+'2',parent:n.parent?n.parent+'2':null})),edges:[]};
+assert.equal(PM.remap(trees,changed,'x').id,'x2');
+assert.equal(PM.remap(trees,changed,'y').id,'y2');
+assert.ok(PM.lexical('Пастеризация молока','Пастеризация молока')>.9);
+const std={Показатель:'Температура пастеризации',Этап:'Пастеризация',Направление:'Молочное производство'};
+assert.equal(PM.rank(p,std,{id:'other',name:'Стерилизация'}).suggested,false);
+console.log('PASS: canonical units, same-name operation paths, conservative thermal matching and lexical similarity.');

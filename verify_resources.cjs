@@ -1,0 +1,13 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert'),ctx={window:{},console};vm.createContext(ctx);for(const f of ['resource-reference.js','resources.js'])vm.runInContext(fs.readFileSync(__dirname+'/dist/'+f,'utf8'),ctx);const {Resources:R,RESOURCE_REFERENCE:X}=ctx.window,r=R.evaluate(X.rows,X.start,X.holidays,48);let max=0,n=0;for(let j=0;j<X.rows.length;j++)for(let m=0;m<12;m++){let d=Math.abs(r.rows[j].fte[m]-X.rows[j].expected[m]);max=Math.max(max,d);n++;}console.log('Проверено ячеек нижней матрицы:',n,'макс. отклонение:',max);assert(max<1e-8);X.roles.forEach(role=>{const got=r.roles.find(x=>x.name===role.name);role.fte.forEach((v,m)=>assert(Math.abs(v-got.fte[m])<1e-8));});X.totals.forEach((v,m)=>assert(Math.abs(v-r.totals[m])<1e-8));assert.equal(R.status(1),'normal');assert.equal(R.status(1.01),'amber');assert.equal(R.status(3),'red');assert.equal(R.status(10,true),'amber');assert.equal(R.status(10.01,true),'red');assert.equal(R.workdays('2026-01-01','2026-01-31',X.holidays),16);assert(R.evaluate([{role:'A',days:10,start:'2026-02-05',end:'2026-01-01'}],'2026-01-01',[]).errors.length);console.log('PASS: формулы, свёртка только детальных работ, календарь и все пороги Excel.');
+const phaseRows=[{role:'A',days:10,rate:15500,start:'2027-01-04',end:'2027-01-15'},{role:'B',days:10,rate:15500,start:'2027-01-04',end:'2027-01-15'}];
+assert(R.resizePhase(phaseRows,'2027-01-04','2027-01-15','2027-01-04','2027-01-29',[],true));
+assert.equal(phaseRows.reduce((s,r)=>s+r.days*8,0),320);
+assert.equal(phaseRows.reduce((s,r)=>s+r.days*r.rate,0),620000);
+assert(R.resizePhase(phaseRows,'2027-01-04','2027-01-29','2027-02-01','2027-02-26',[],false));
+assert.equal(phaseRows.reduce((s,r)=>s+r.days*8,0),320);
+assert.equal(phaseRows[0].start,'2027-02-01');
+assert(!R.resizePhase(phaseRows,'2027-02-01','2027-02-26','2027-02-06','2027-02-07',[],true));
+const offset=[{days:5,start:'2027-01-11',end:'2027-01-15'}];
+R.resizePhase(offset,'2027-01-04','2027-01-15','2027-01-04','2027-01-29',[],true);
+assert.equal(offset[0].start,'2027-01-18');assert.equal(offset[0].days,10);
+console.log('PASS: 10→20 рабочих дней, 160→320 часов, 310000→620000 рублей; перенос дат без изменения трудозатрат, сохранение смещения работ, запрет периода без рабочих дней.');
